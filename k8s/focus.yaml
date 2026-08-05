@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: whatap-focus
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: focus-config
+  namespace: whatap-focus
+data:
+  WHATAP_LICENSE: "REPLACE_ME"
+  WHATAP_HOST: "REPLACE_ME"
+  WHATAP_PCODE: "REPLACE_ME"
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: focus
+  namespace: whatap-focus
+spec:
+  selector:
+    matchLabels:
+      app: focus
+  template:
+    metadata:
+      labels:
+        app: focus
+    spec:
+      hostPID: true
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: focus
+          image: REPLACE_WITH_YOUR_REGISTRY/focus:latest
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: focus-config
+          env:
+            - name: HOST_PROC
+              value: /host/proc
+            - name: HOST_SYS
+              value: /host/sys
+            - name: HOST_ETC
+              value: /host/etc
+          securityContext:
+            privileged: true
+            runAsUser: 0
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          volumeMounts:
+            - name: host-proc
+              mountPath: /host/proc
+              readOnly: true
+            - name: host-sys
+              mountPath: /host/sys
+              readOnly: true
+            - name: host-etc
+              mountPath: /host/etc
+              readOnly: true
+      volumes:
+        - name: host-proc
+          hostPath:
+            path: /proc
+            type: Directory
+        - name: host-sys
+          hostPath:
+            path: /sys
+            type: Directory
+        - name: host-etc
+          hostPath:
+            path: /etc
+            type: Directory
+  updateStrategy:
+    type: RollingUpdate
